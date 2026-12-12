@@ -1,0 +1,9 @@
+/data/
+outputs/lstm/*.pt
+outputs/lstm_run.log
+__pycache__/
+*.pyc
+.pytest_cache/
+.claude/
+outputs/lstm/test_predictions.npz
+outputs/*.log

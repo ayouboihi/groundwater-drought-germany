@@ -1,0 +1,23 @@
+,gain_share
+tws_anom,0.228
+de_tws_mean12,0.142
+de_tws,0.0595
+month_sin,0.0593
+month_cos,0.0491
+tws_anom_mean6,0.0465
+tws_mean12,0.041
+tws_mean24,0.0402
+tws_mean6,0.0341
+Northing (EPSG:3035),0.034
+tws_d3,0.0304
+Easting (EPSG:3035),0.0294
+tws_mean3,0.0264
+tws,0.0262
+Elevation,0.0255
+HUEK250_K,0.0252
+SWR_PR,0.0244
+Depth,0.0219
+aquifer_porous,0.0166
+GWN1000_GR,0.0151
+DTM20_CI,0.0131
+DTM20_SL,0.0122

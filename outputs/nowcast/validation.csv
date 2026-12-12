@@ -1,0 +1,6 @@
+validation,model,kind,r_well_month,r_national_share,mae_national_share_pct,drought_precision,drought_recall,drought_f1
+temporal 2019-2022,XGBoost (global),xgb,0.197,0.599,39.724,0.445,0.013,0.026
+temporal 2019-2022,per-well ridge on GRACE features,ridge,0.399,0.85,6.745,0.575,0.494,0.531
+temporal 2019-2022,hybrid: per-well ridge + XGBoost residual,hybrid,0.383,0.687,21.421,0.61,0.291,0.394
+temporal 2019-2022,baseline: one linear fit on GRACE anomaly,base,0.154,0.467,28.903,0.444,0.177,0.253
+spatial: leave-one-state-out 2003-2022,XGBoost (global),xgb,0.618,0.876,9.568,0.604,0.248,0.352

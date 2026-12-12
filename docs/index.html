@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groundwater drought in Germany 1991-2026 | GRACE nowcast</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#2a2f3a; --text:#e6e8ec; --mute:#9aa3b2; --acc:#f59e0b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #map { position:absolute; inset:0 0 0 380px; }
+  #panel { position:absolute; left:0; top:0; bottom:0; width:380px; overflow-y:auto; padding:20px 20px 28px;
+    background:var(--panel); border-right:1px solid var(--line); }
+  h1 { font-size:19px; margin:0 0 6px; line-height:1.25; }
+  .sub { color:var(--mute); margin:0 0 16px; font-size:13px; }
+  .seg { display:flex; gap:6px; margin:12px 0 16px; }
+  .seg button { flex:1; padding:7px 8px; border-radius:8px; border:1px solid var(--line); background:transparent;
+    color:var(--text); cursor:pointer; font:inherit; font-size:13px; }
+  .seg button.on { background:var(--acc); border-color:var(--acc); color:#111; font-weight:600; }
+  .month { font-size:28px; font-weight:700; letter-spacing:.5px; }
+  .tag { display:inline-block; font-size:11px; padding:2px 7px; border-radius:99px; margin-left:8px; vertical-align:middle;
+    background:#1f3a2a; color:#86efac; }
+  .tag.nc { background:#33204d; color:#d8b4fe; }
+  input[type=range] { width:100%; accent-color:var(--acc); margin:10px 0 4px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row button { padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:#1d212a; color:var(--text);
+    cursor:pointer; font:inherit; }
+  .kpi { font-size:13px; color:var(--mute); margin:12px 0 4px; }
+  .kpi b { color:var(--text); font-size:22px; }
+  svg { display:block; width:100%; }
+  .legend { display:flex; height:10px; border-radius:4px; overflow:hidden; margin:6px 0 3px; }
+  .legend span { flex:1; }
+  .ticks { display:flex; justify-content:space-between; font-size:11px; color:var(--mute); }
+  .note { font-size:12px; color:var(--mute); border-top:1px solid var(--line); margin-top:18px; padding-top:12px; }
+  .note a { color:var(--acc); }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background:#1d212a; color:var(--text); }
+  .leaflet-popup-content { margin:12px 14px; width:300px !important; }
+  .pp b { font-size:14px; } .pp .m { color:var(--mute); font-size:12px; }
+  @media (max-width: 800px) {
+    #panel { position:relative; width:auto; height:auto; bottom:auto; border-right:0; border-bottom:1px solid var(--line); }
+    #map { position:relative; inset:auto; height:70vh; }
+  }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>Groundwater drought in Germany, 1991&ndash;2026</h1>
+  <p class="sub">3,207 monitoring wells (GEMS-GER), shown as 25&nbsp;km cells &middot; Standardized Groundwater Index &middot; after 2022 a nowcast from GRACE satellite gravimetry (GFZ COST-G).</p>
+  <div class="seg"><button id="mSgi" class="on">Drought (SGI) by month</button><button id="mTrend">Trend 2002&ndash;2022</button></div>
+  <div id="sgiCtl">
+    <div><span class="month" id="mLabel"></span><span class="tag" id="mTag"></span></div>
+    <input type="range" id="slider" min="0" max="0" value="0">
+    <div class="row"><button id="play">&#9654; Play</button><button id="prev">&lsaquo;</button><button id="next">&rsaquo;</button></div>
+    <div class="kpi">Wells in drought nationwide (SGI &lt; &minus;1): <b id="kpi"></b></div>
+    <svg id="chart" viewBox="0 0 340 110" preserveAspectRatio="none"></svg>
+    <div class="legend" id="lgS"></div>
+    <div class="ticks"><span>&minus;2 very dry</span><span>0 normal</span><span>+2 very wet</span></div>
+  </div>
+  <div id="trendCtl" style="display:none">
+    <p class="kpi">Median Theil&ndash;Sen trend of the wells in each cell (annual mean level). Strong colour: most wells significantly falling or rising after false-discovery-rate correction.</p>
+    <div class="legend" id="lgT"></div>
+    <div class="ticks"><span>&minus;60 cm/decade</span><span>0</span><span>+60</span></div>
+  </div>
+  <div class="note">
+    Each cell averages at least 3 wells; click a cell for its history. Nowcast values (2023+) come from a model validated on the unseen drought years 2019&ndash;2022; they are estimates, not measurements.<br><br>
+    Data: GEMS-GER (Ohmer et al. 2026, ESSD), COST-G GravIS RL02 (Boergens et al. 2025, GFZ). &middot;
+    <a href="https://github.com/ayouboihi/groundwater-drought-germany">Code &amp; method</a> &middot; Ayoub Oihi
+  </div>
+</div>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const SGI_COLS = ["#a50026","#d73027","#f46d43","#fdae61","#fee090","#e0f3f8","#abd9e9","#74add1","#4575b4","#313695"];
+const sgiColor = v => SGI_COLS[Math.max(0, Math.min(9, Math.floor((v + 2.5) / 0.5)))];
+const TR = ["#67001f","#b2182b","#d6604d","#f4a582","#fddbc7","#d1e5f0","#92c5de","#4393c3","#2166ac","#053061"];
+const trendColor = v => TR[Math.max(0, Math.min(9, Math.floor((v + 60) / 12)))];
+document.getElementById("lgS").innerHTML = SGI_COLS.map(c => `<span style="background:${c}"></span>`).join("");
+document.getElementById("lgT").innerHTML = TR.map(c => `<span style="background:${c}"></span>`).join("");
+
+const map = L.map("map", { preferCanvas: true, zoomSnap: 0.25 }).fitBounds([[47.2, 5.8], [55.1, 15.1]]);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+  { maxZoom: 16, attribution: "Tiles &copy; Esri" }).addTo(map);
+
+let D, Q, mode = "sgi", cur = 0, polys = [], timer = null;
+const sl = document.getElementById("slider");
+
+Promise.all([fetch("data/cells.json").then(r => r.json()), fetch("data/states.geojson").then(r => r.json())])
+.then(([d, states]) => {
+  D = d;
+  const bin = atob(d.sgi_b64); Q = new Int8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) Q[i] = (bin.charCodeAt(i) << 24) >> 24;
+  const C = d.cells, n = d.meta.n_cells;
+  for (let i = 0; i < n; i++) {
+    const p = L.polygon(C.corners[i], { weight: 0.4, color: "#0f1115", fillOpacity: 0.85 });
+    p.on("click", e => L.popup({ maxWidth: 330 }).setLatLng(e.latlng).setContent(popup(i)).openOn(map));
+    p.addTo(map); polys.push(p);
+  }
+  L.geoJSON(states, { style: { color: "#9ca3af", weight: 0.8, fill: false }, interactive: false }).addTo(map);
+  sl.max = d.meta.n_months - 1;
+  const i22 = d.meta.months.indexOf("2022-09"); cur = i22 >= 0 ? i22 : d.meta.first_nowcast - 1;
+  sl.value = cur; drawChart(); render();
+});
+
+const val = (c, t) => Q[c * D.meta.n_months + t] / 20;
+
+function render() {
+  const C = D.cells, n = D.meta.n_cells;
+  if (mode === "sgi") {
+    for (let i = 0; i < n; i++) {
+      const v = val(i, cur);
+      polys[i].setStyle(v < -6 ? { fillOpacity: 0 } : { fillColor: sgiColor(v), fillOpacity: 0.85 });
+    }
+    const nc = cur >= D.meta.first_nowcast;
+    document.getElementById("mLabel").textContent = D.meta.months[cur];
+    const tag = document.getElementById("mTag");
+    tag.textContent = nc ? "GRACE nowcast" : "measured"; tag.className = "tag" + (nc ? " nc" : "");
+    document.getElementById("kpi").textContent = D.meta.share[cur].toFixed(0) + " %";
+    const x = 340 * cur / (D.meta.n_months - 1);
+    document.getElementById("cursor").setAttribute("x1", x); document.getElementById("cursor").setAttribute("x2", x);
+  } else {
+    for (let i = 0; i < n; i++) {
+      const strong = C.sig_fall[i] >= 50 || C.trend[i] > 0;
+      polys[i].setStyle({ fillColor: trendColor(C.trend[i]), fillOpacity: strong ? 0.9 : 0.5 });
+    }
+  }
+}
+
+function drawChart() {
+  const s = D.meta.share, n = s.length, H = 110, fn = D.meta.first_nowcast;
+  const pts = (a, b) => s.slice(a, b).map((v, k) => `${(340 * (a + k) / (n - 1)).toFixed(1)},${(H - v / 75 * H).toFixed(1)}`).join(" ");
+  let yr = "";
+  for (let k = 0; k < n; k++) if (D.meta.months[k].endsWith("-01") && +D.meta.months[k].slice(0, 4) % 5 === 0)
+    yr += `<line x1="${340*k/(n-1)}" x2="${340*k/(n-1)}" y1="0" y2="${H}" stroke="#2a2f3a"/><text x="${340*k/(n-1)+2}" y="10" fill="#9aa3b2" font-size="9">${D.meta.months[k].slice(0,4)}</text>`;
+  document.getElementById("chart").innerHTML = yr +
+    `<polyline points="0,${H} ${pts(0, fn)} ${(340*(fn-1)/(n-1)).toFixed(1)},${H}" fill="#c2410c" fill-opacity=".55" stroke="#f97316" stroke-width="1"/>` +
+    `<polyline points="${(340*fn/(n-1)).toFixed(1)},${H} ${pts(fn, n)} 340,${H}" fill="#7c3aed" fill-opacity=".5" stroke="#c084fc" stroke-width="1"/>` +
+    `<line id="cursor" y1="0" y2="${H}" stroke="#f59e0b" stroke-width="1.5"/>`;
+}
+
+function popup(i) {
+  const C = D.cells, n = D.meta.n_months, fn = D.meta.first_nowcast, H = 70;
+  let pa = "", pb = "";
+  for (let t = 0; t < n; t++) {
+    const v = val(i, t); if (v < -6) continue;
+    const p = `${(300 * t / (n - 1)).toFixed(1)},${(H / 2 - v / 3 * H / 2).toFixed(1)} `;
+    if (t < fn) pa += p; else pb += p;
+  }
+  const v = val(i, cur);
+  return `<div class="pp"><b>${D.cell_km || D.meta.cell_km} km cell</b> <span class="m">${C.state[i]} &middot; ${C.n[i]} wells</span><br>
+    SGI ${D.meta.months[cur]}: <b>${v < -6 ? "n/a" : v.toFixed(2)}</b><br>
+    Median trend 2002&ndash;2022: <b>${C.trend[i] > 0 ? "+" : ""}${C.trend[i]} cm/decade</b><span class="m"> &middot; ${C.sig_fall[i]} % of wells significantly falling</span>
+    <svg viewBox="0 0 300 ${H}" style="margin-top:8px;background:#151821;border-radius:6px">
+      <line x1="0" x2="300" y1="${H/2}" y2="${H/2}" stroke="#374151"/>
+      <line x1="0" x2="300" y1="${H/2 + H/6}" y2="${H/2 + H/6}" stroke="#7f1d1d" stroke-dasharray="3 3"/>
+      <polyline points="${pa}" fill="none" stroke="#60a5fa" stroke-width="1"/>
+      <polyline points="${pb}" fill="none" stroke="#c084fc" stroke-width="1.2"/>
+      <line x1="${300*cur/(n-1)}" x2="${300*cur/(n-1)}" y1="0" y2="${H}" stroke="#f59e0b"/>
+    </svg><span class="m">Mean SGI of the cell's wells ${D.meta.months[0].slice(0,4)}&ndash;${D.meta.months[n-1].slice(0,4)}; blue measured, purple nowcast; dashed = drought (&minus;1)</span></div>`;
+}
+
+sl.oninput = () => { cur = +sl.value; render(); };
+const step = d => { cur = (cur + d + D.meta.n_months) % D.meta.n_months; sl.value = cur; render(); };
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+document.getElementById("play").onclick = e => {
+  if (timer) { clearInterval(timer); timer = null; e.target.innerHTML = "&#9654; Play"; return; }
+  e.target.innerHTML = "&#10074;&#10074; Pause"; timer = setInterval(() => step(1), 140);
+};
+const setMode = m => {
+  mode = m; document.getElementById("mSgi").classList.toggle("on", m === "sgi");
+  document.getElementById("mTrend").classList.toggle("on", m === "trend");
+  document.getElementById("sgiCtl").style.display = m === "sgi" ? "" : "none";
+  document.getElementById("trendCtl").style.display = m === "trend" ? "" : "none";
+  render();
+};
+document.getElementById("mSgi").onclick = () => setMode("sgi");
+document.getElementById("mTrend").onclick = () => setMode("trend");
+</script>
+</body>
+</html>

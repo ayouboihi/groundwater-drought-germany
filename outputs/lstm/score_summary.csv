@@ -1,0 +1,4 @@
+set,wells,median_nse_meteo,median_r2_meteo,median_nse_meteo_grace,median_r2_meteo_grace,median_nse_meteo_grace_gapaware,median_r2_meteo_grace_gapaware,median_nse_meteo_long,median_r2_meteo_long,median_nse_benchmark_dynstat,median_r2_benchmark_dynstat,share_wells_grace_better,share_wells_gapaware_better
+seen wells,2566,0.429,0.486,0.409,0.469,0.434,0.501,0.393,0.452,0.492,0.592,0.411,0.479
+unseen wells,641,0.407,0.47,0.396,0.45,0.423,0.481,0.387,0.43,0.5,0.595,0.401,0.485
+all wells,3207,0.426,0.484,0.407,0.466,0.431,0.498,0.392,0.445,0.493,0.592,0.409,0.481

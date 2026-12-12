@@ -1,0 +1,5 @@
+period,weeks,median_nse_meteo,median_nse_meteo_grace,median_nse_meteo_long,median_nse_meteo_grace_gapaware
+2013-2016,208,0.347,0.372,0.332,0.371
+GRACE gap 2017-18 (interpolated),45,0.501,0.309,0.504,0.501
+2019-2022 drought,208,0.483,0.514,0.411,0.514
+whole test 2013-2022,521,0.426,0.407,0.392,0.431
